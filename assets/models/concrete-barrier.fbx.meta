@@ -1,0 +1,158 @@
+{
+  "ver": "2.3.0",
+  "importer": "fbx",
+  "imported": true,
+  "uuid": "80160393-8b22-439b-beb0-f4064af1ed47",
+  "files": [],
+  "subMetas": {
+    "b8162": {
+      "importer": "gltf-mesh",
+      "uuid": "80160393-8b22-439b-beb0-f4064af1ed47@b8162",
+      "displayName": "",
+      "id": "b8162",
+      "name": "pCube1.mesh",
+      "userData": {
+        "gltfIndex": 0
+      },
+      "ver": "1.1.0",
+      "imported": true,
+      "files": [
+        ".bin",
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "8d883": {
+      "importer": "gltf-material",
+      "uuid": "80160393-8b22-439b-beb0-f4064af1ed47@8d883",
+      "displayName": "",
+      "id": "8d883",
+      "name": "lambert1.material",
+      "userData": {
+        "gltfIndex": 0
+      },
+      "ver": "1.0.14",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "cd947": {
+      "importer": "gltf-scene",
+      "uuid": "80160393-8b22-439b-beb0-f4064af1ed47@cd947",
+      "displayName": "",
+      "id": "cd947",
+      "name": "concrete-barrier.prefab",
+      "userData": {
+        "gltfIndex": 0
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    }
+  },
+  "userData": {
+    "imageMetas": [],
+    "legacyFbxImporter": false,
+    "allowMeshDataAccess": true,
+    "fbx": {
+      "smartMaterialEnabled": true
+    },
+    "redirect": "80160393-8b22-439b-beb0-f4064af1ed47@cd947",
+    "assetFinder": {
+      "meshes": [
+        "80160393-8b22-439b-beb0-f4064af1ed47@b8162"
+      ],
+      "skeletons": [],
+      "textures": [],
+      "materials": [
+        "80160393-8b22-439b-beb0-f4064af1ed47@8d883"
+      ],
+      "scenes": [
+        "80160393-8b22-439b-beb0-f4064af1ed47@cd947"
+      ]
+    },
+    "materials": {
+      "80160393-8b22-439b-beb0-f4064af1ed47@8d883": {
+        "__type__": "cc.Material",
+        "_name": "",
+        "_objFlags": 0,
+        "_native": "",
+        "_effectAsset": {
+          "__uuid__": "f648964e-8d32-41fc-9ac9-7a1e714dd17b",
+          "__expectedType__": "cc.EffectAsset"
+        },
+        "_techIdx": "0",
+        "_defines": [
+          {
+            "DCC_APP_NAME": 1,
+            "USE_SPECULAR_MAP": true,
+            "USE_ALBEDO_MAP": true
+          },
+          {},
+          {}
+        ],
+        "_states": [
+          {
+            "rasterizerState": {},
+            "depthStencilState": {},
+            "blendState": {
+              "targets": [
+                {}
+              ]
+            }
+          },
+          {
+            "rasterizerState": {},
+            "depthStencilState": {},
+            "blendState": {
+              "targets": [
+                {}
+              ]
+            }
+          },
+          {
+            "rasterizerState": {},
+            "depthStencilState": {},
+            "blendState": {
+              "targets": [
+                {}
+              ]
+            }
+          }
+        ],
+        "_props": [
+          {
+            "mainTexture": {
+              "__uuid__": "79fe56a8-6273-4403-b8b5-9e0423bfb3e9@6c48a",
+              "__expectedType__": "cc.Texture2D"
+            },
+            "mainColor": {
+              "__type__": "cc.Color",
+              "r": 127,
+              "g": 127,
+              "b": 127,
+              "a": 255
+            },
+            "albedoScale": 0.800000011920929,
+            "transparencyMap": {
+              "__uuid__": "79fe56a8-6273-4403-b8b5-9e0423bfb3e9@6c48a",
+              "__expectedType__": "cc.Texture2D"
+            },
+            "transparencyFactor": 0,
+            "normalMap": {
+              "__uuid__": "79fe56a8-6273-4403-b8b5-9e0423bfb3e9@6c48a",
+              "__expectedType__": "cc.Texture2D"
+            }
+          },
+          {},
+          {}
+        ]
+      }
+    }
+  }
+}
