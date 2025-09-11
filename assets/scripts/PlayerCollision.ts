@@ -36,7 +36,12 @@ export class PlayerCollision extends Component {
 			// let animationController = playerModel?.getComponent(AnimationController);
 			let animationController = this.node.getComponent(AnimationController);
 
-			movement.enabled = false;
+			// Completely disable movement component to prevent all input handling
+			if (movement) {
+				movement.enabled = false;
+				// Call onDestroy to remove input listeners and prevent lane switching
+				movement.onDestroy();
+			}
 
 			if (rigidBody) {
 				rigidBody.setLinearVelocity(new Vec3(0, 0, 0));
@@ -63,7 +68,12 @@ export class PlayerCollision extends Component {
 		let rigidBody = this.node.getComponent(RigidBody);
 		let animationController = this.node.getComponent(AnimationController);
 
-		movement.enabled = false;
+		// Completely disable movement component to prevent all input handling
+		if (movement) {
+			movement.enabled = false;
+			// Call onDestroy to remove input listeners and prevent lane switching
+			movement.onDestroy();
+		}
 
 		// Stop physics
 		if (rigidBody) {
