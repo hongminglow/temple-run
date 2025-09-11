@@ -27,6 +27,25 @@ export class BackgroundSetup extends Component {
 		if (node.name === "Background") {
 			log(`🎯 FOUND Background node at depth ${depth}!`);
 
+			// Enable the background if it's not active
+			if (!node.active) {
+				node.active = true;
+				log("✅ Background node ENABLED");
+			}
+
+			// Fix layer to UI layer
+			const UILayer = 33554432; // UI layer
+			if (node.layer !== UILayer) {
+				node.layer = UILayer;
+				log(`✅ Background layer fixed to UI layer: ${UILayer}`);
+			}
+
+			// Move background behind buttons
+			if (node.position.z >= 0) {
+				node.setPosition(node.position.x, node.position.y, -10);
+				log("✅ Background moved behind buttons (z: -10)");
+			}
+
 			const sprite = node.getComponent(Sprite);
 			if (sprite) {
 				log("✅ Background has Sprite component");
@@ -37,9 +56,9 @@ export class BackgroundSetup extends Component {
 				log("Sprite enabled:", sprite.enabled);
 				log("Background layer:", node.layer);
 
-				// Test with bright color
-				sprite.color.set(255, 0, 0, 255);
-				log("✅ Background set to bright red for testing");
+				// Set visible color instead of bright red
+				sprite.color.set(255, 255, 255, 255);
+				log("✅ Background color set to white");
 			} else {
 				log("❌ Background node has NO Sprite component!");
 			}
@@ -56,7 +75,8 @@ export class BackgroundSetup extends Component {
 
 		const scene = director.getScene();
 		this.findAllCameras(scene);
-		this.fixCanvasIssue(); // Add this line
+		this.fixCanvasIssue();
+		this.debugButtons(); // Add button debugging
 	}
 
 	findAllCameras(node: any, depth: number = 0) {
@@ -126,5 +146,31 @@ export class BackgroundSetup extends Component {
 			if (found) return found;
 		}
 		return null;
+	}
+
+	debugButtons() {
+		log("🔘 Debugging button components...");
+
+		const scene = director.getScene();
+		const btnPlay = this.findNodeByName(scene, "BtnPlay");
+
+		if (btnPlay) {
+			log("🎯 FOUND BtnPlay button!");
+			log("Button active:", btnPlay.active);
+			log("Button layer:", btnPlay.layer);
+			log("Button position:", btnPlay.position);
+
+			const button = btnPlay.getComponent("cc.Button");
+			if (button) {
+				log("✅ Button component found");
+				log("Button interactable:", button.interactable);
+				log("Button enabled:", button.enabled);
+				log("Click events count:", button.clickEvents?.length || 0);
+			} else {
+				log("❌ NO Button component found!");
+			}
+		} else {
+			log("❌ BtnPlay button NOT FOUND!");
+		}
 	}
 }

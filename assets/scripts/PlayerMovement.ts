@@ -155,11 +155,20 @@ export class PlayerMovement extends Component {
 		this.isChangingLanes = true;
 
 		const currentPos = this.node.position;
-		const targetPos = new Vec3(this.targetX, currentPos.y, currentPos.z);
-
-		// Use tween for smooth lane change
-		tween(this.node)
-			.to(this.laneChangeSpeed, { position: targetPos })
+		// Smoothly animate only X; keep Y/Z from physics each frame
+		const xDriver = { x: currentPos.x };
+		tween(xDriver)
+			.to(
+				this.laneChangeSpeed,
+				{ x: this.targetX },
+				{
+					easing: "sineOut",
+					onUpdate: () => {
+						const p = this.node.position;
+						this.node.setPosition(xDriver.x, p.y, p.z); // preserve current Z
+					},
+				}
+			)
 			.call(() => {
 				this.isChangingLanes = false;
 				console.log(`Lane change complete. Now at lane ${this.currentLane}`);
@@ -196,36 +205,28 @@ export class PlayerMovement extends Component {
 		this.isChangingLanes = true;
 
 		const currentPos = this.node.position;
+		const startX = currentPos.x;
+		console.log(`Diagonal lane change start X: ${startX} -> ${this.targetX}`);
 
-		// Calculate diagonal movement - move forward while sliding sideways
-		const forwardDistance = 1; // How far forward to move during lane change
-		const targetZ = currentPos.z + forwardDistance; // Continue moving forward
-
-		const startPos = currentPos.clone();
-		const targetPos = new Vec3(this.targetX, currentPos.y, targetZ);
-
-		console.log(`Diagonal lane change: ${startPos.x},${startPos.z} → ${targetPos.x},${targetPos.z}`);
-
-		// DON'T clear velocity - let forward momentum continue
-		// The key change: we keep the forward velocity!
-
-		// Use smooth diagonal tween
-		tween(this.node)
+		// Animate only X; preserve physics-driven Z so forward motion continues
+		const xDriver = { x: startX };
+		tween(xDriver)
 			.to(
 				0.2,
-				{
-					// Slightly longer duration for natural diagonal movement
-					position: targetPos,
-				},
+				{ x: this.targetX },
 				{
 					easing: "sineOut",
+					onUpdate: () => {
+						const p = this.node.position;
+						this.node.setPosition(xDriver.x, p.y, p.z); // keep current Z
+					},
 				}
 			)
 			.call(() => {
 				this.isChangingLanes = false;
-				// Ensure exact final X position (but allow Z to continue)
-				const finalPos = this.node.position;
-				this.node.setPosition(this.targetX, finalPos.y, finalPos.z);
+				// Snap X precisely, keep Y/Z as-is
+				const p = this.node.position;
+				this.node.setPosition(this.targetX, p.y, p.z);
 				console.log(`Diagonal lane change complete. Lane: ${this.currentLane}, X: ${this.targetX}`);
 			})
 			.start();
