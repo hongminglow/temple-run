@@ -250,7 +250,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 480.00000000000006,
-      "y": 320.00000000000006,
+      "y": 320,
       "z": 0
     },
     "_lrot": {
@@ -412,7 +412,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 0,
+      "y": -5.684341886080802e-14,
       "z": 1000
     },
     "_lrot": {
@@ -450,7 +450,7 @@
     "_priority": 1073741824,
     "_fov": 60,
     "_fovAxis": 1,
-    "_orthoHeight": 600,
+    "_orthoHeight": 330.18789144050106,
     "_near": 1,
     "_far": 2000,
     "_color": {
@@ -1031,8 +1031,8 @@
     "_target": null,
     "_left": 5.684341886080802e-14,
     "_right": 5.684341886080802e-14,
-    "_top": 5.684341886080802e-14,
-    "_bottom": 5.684341886080802e-14,
+    "_top": -239.99927463021334,
+    "_bottom": -239.99927463021334,
     "_horizontalCenter": 0,
     "_verticalCenter": 0,
     "_isAbsLeft": true,
@@ -1056,6 +1056,10 @@
     },
     "_enabled": true,
     "__prefab": null,
+    "backgroundMusic": {
+      "__uuid__": "cdc0ed8f-02c0-4f7e-a334-8d71491677d2",
+      "__expectedType__": "cc.AudioClip"
+    },
     "_id": "20CG8fzK9LLKkXJI8K9be0"
   },
   {
