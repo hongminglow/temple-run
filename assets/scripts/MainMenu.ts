@@ -11,6 +11,22 @@ import {
 	Input,
 	AudioSource,
 	AudioClip,
+	Prefab,
+	instantiate,
+	UITransform,
+	Label,
+	Slider,
+	Button,
+	Canvas,
+	Sprite,
+	Color,
+	UIOpacity,
+	BlockInputEvents,
+	tween,
+	Vec3,
+	Graphics,
+	Size,
+	Layers,
 } from "cc";
 const { ccclass, property } = _decorator;
 
@@ -21,6 +37,10 @@ export class MainMenu extends Component {
 
 	private static globalMusicNode: Node | null = null;
 	private static globalAudioSource: AudioSource | null = null;
+	private settingsModal: Node | null = null;
+	private modalPanel: Node | null = null;
+	private modalBackdrop: Node | null = null;
+	private settingsBtnCachedInteractable: boolean | null = null;
 
 	onLoad() {
 		// Initialize global persistent music immediately when app starts
@@ -111,6 +131,346 @@ export class MainMenu extends Component {
 
 		log("📋 Loading level-001 scene...");
 		director.loadScene("level-001");
+	}
+
+	onSettingBtnPlay() {
+		log("⚙️ Settings button clicked!");
+		this.showSettingsModal();
+	}
+
+	private showSettingsModal() {
+		if (this.settingsModal) {
+			this.settingsModal.active = true;
+			this.runOpenAnimation();
+			// Disable settings button while modal is open
+			this.setSettingsButtonInteractable(false);
+			// Ensure it's absolutely on top
+			this.settingsModal.setSiblingIndex(this.node.children.length - 1);
+			return;
+		}
+
+		// Create settings modal
+		this.settingsModal = this.createSettingsModal();
+		this.node.addChild(this.settingsModal);
+		// Ensure it's on top
+		this.settingsModal.setSiblingIndex(this.node.children.length - 1);
+		this.runOpenAnimation();
+		// Disable settings button while modal is open
+		this.setSettingsButtonInteractable(false);
+	}
+
+	private createSettingsModal(): Node {
+		// Main modal container (covers the full Canvas)
+		const modal = new Node("SettingsModal");
+		modal.layer = Layers.Enum.UI_2D;
+		const modalTransform = modal.addComponent(UITransform);
+		const parentUi = this.node.getComponent(UITransform);
+		// Match parent (Canvas) size; fallback to 960x640 if unavailable
+		if (parentUi) {
+			modalTransform.setContentSize(parentUi.contentSize);
+		} else {
+			modalTransform.setContentSize(960, 640);
+		}
+		modalTransform.setAnchorPoint(0.5, 0.5);
+		modal.setPosition(0, 0, 100);
+
+		// Add overall opacity control
+		const modalOpacity = modal.addComponent(UIOpacity);
+		modalOpacity.opacity = 0; // start hidden for animation
+
+		// Backdrop node (separate child to catch input and dim background)
+		const backdrop = new Node("Backdrop");
+		backdrop.layer = Layers.Enum.UI_2D;
+		const backdropUi = backdrop.addComponent(UITransform);
+		// Compute a backdrop size that fully covers the visible UI (prefer Background size if larger)
+		let baseW = modalTransform.contentSize.width;
+		let baseH = modalTransform.contentSize.height;
+		const bgNode = this.node.getChildByName("Background");
+		if (bgNode) {
+			const bgUi = bgNode.getComponent(UITransform);
+			if (bgUi) {
+				baseW = Math.max(baseW, bgUi.contentSize.width);
+				baseH = Math.max(baseH, bgUi.contentSize.height);
+			}
+		}
+		// Add a little margin to be safe
+		backdropUi.setContentSize(new Size(baseW + 20, baseH + 20));
+		backdropUi.setAnchorPoint(0.5, 0.5);
+		backdrop.setPosition(0, 0, 0);
+		// Use Graphics to draw a solid dim backdrop (no sprite asset needed)
+		const backdropG = backdrop.addComponent(Graphics);
+		backdropG.clear();
+		const bw = backdropUi.contentSize.width;
+		const bh = backdropUi.contentSize.height;
+		backdropG.fillColor = new Color(0, 0, 0, 180);
+		backdropG.rect(-bw / 2, -bh / 2, bw, bh);
+		backdropG.fill();
+		backdrop.addComponent(BlockInputEvents); // block input to underlying UI
+		const backdropOpacity = backdrop.addComponent(UIOpacity);
+		backdropOpacity.opacity = 0; // start transparent for fade-in
+		// Click on backdrop closes the modal
+		backdrop.on(Input.EventType.TOUCH_END, () => {
+			this.hideSettingsModal();
+		});
+
+		// Modal panel (content)
+		const panel = new Node("Panel");
+		panel.layer = Layers.Enum.UI_2D;
+		const panelTransform = panel.addComponent(UITransform);
+		panelTransform.setContentSize(400, 300);
+		panelTransform.setAnchorPoint(0.5, 0.5);
+		panel.setPosition(0, 0, 10);
+		// Prevent events inside the panel from bubbling up to Canvas (which has a Button)
+		panel.addComponent(BlockInputEvents);
+
+		// Use Graphics to draw a white panel background with slight rounding
+		const panelG = panel.addComponent(Graphics);
+		panelG.clear();
+		panelG.fillColor = new Color(255, 255, 255, 255);
+		panelG.roundRect(-200, -150, 400, 300, 14);
+		panelG.fill();
+		// Draw panel above backdrop
+		(panelG as any).priority = 100; // ensure above backdrop if priorities are used
+		// Visual emphasis: start slightly scaled down and faded out
+		panel.setScale(new Vec3(0.92, 0.92, 1));
+		const panelOpacity = panel.addComponent(UIOpacity);
+		panelOpacity.opacity = 0;
+
+		// Title
+		const title = new Node("Title");
+		title.layer = Layers.Enum.UI_2D;
+		const titleTransform = title.addComponent(UITransform);
+		titleTransform.setContentSize(300, 50);
+		titleTransform.setAnchorPoint(0.5, 0.5);
+		title.setPosition(0, 100, 5);
+
+		const titleLabel = title.addComponent(Label);
+		titleLabel.string = "Settings";
+		titleLabel.fontSize = 36;
+		titleLabel.color = new Color(0, 0, 0, 255); // Black text
+		titleLabel.horizontalAlign = Label.HorizontalAlign.CENTER;
+		titleLabel.verticalAlign = Label.VerticalAlign.CENTER;
+
+		// Volume label
+		const volumeLabel = new Node("VolumeLabel");
+		volumeLabel.layer = Layers.Enum.UI_2D;
+		const volumeLabelTransform = volumeLabel.addComponent(UITransform);
+		volumeLabelTransform.setContentSize(200, 30);
+		volumeLabelTransform.setAnchorPoint(0.5, 0.5);
+		volumeLabel.setPosition(0, 20, 5);
+
+		const volumeLabelComp = volumeLabel.addComponent(Label);
+		volumeLabelComp.string = "Music Volume";
+		volumeLabelComp.fontSize = 24;
+		volumeLabelComp.color = new Color(0, 0, 0, 255);
+		volumeLabelComp.horizontalAlign = Label.HorizontalAlign.CENTER;
+
+		// Close button (simplified)
+		const closeBtn = new Node("CloseButton");
+		closeBtn.layer = Layers.Enum.UI_2D;
+		const closeBtnTransform = closeBtn.addComponent(UITransform);
+		closeBtnTransform.setContentSize(140, 50);
+		closeBtnTransform.setAnchorPoint(0.5, 0.5);
+		closeBtn.setPosition(0, -80, 5);
+
+		const closeBtnComp = closeBtn.addComponent(Button);
+		// Configure button target/transition to ensure clicks are detected
+		closeBtnComp.target = closeBtn;
+		closeBtnComp.transition = Button.Transition.SCALE;
+		closeBtnComp.zoomScale = 1.05;
+		// Listen for both Button click and direct touch to be robust
+		closeBtnComp.node.on(Button.EventType.CLICK, this.hideSettingsModal, this);
+		closeBtnComp.node.on(
+			Node.EventType.TOUCH_END,
+			(e: EventTouch) => {
+				this.hideSettingsModal();
+			},
+			this
+		);
+
+		// Close button label
+		const closeBtnLabel = new Node("Label");
+		closeBtnLabel.layer = Layers.Enum.UI_2D;
+		const closeBtnLabelTransform = closeBtnLabel.addComponent(UITransform);
+		closeBtnLabelTransform.setContentSize(80, 30);
+		closeBtnLabelTransform.setAnchorPoint(0.5, 0.5);
+
+		const closeBtnLabelComp = closeBtnLabel.addComponent(Label);
+		closeBtnLabelComp.string = "Close";
+		closeBtnLabelComp.fontSize = 20;
+		closeBtnLabelComp.color = new Color(0, 0, 0, 255);
+		closeBtnLabelComp.horizontalAlign = Label.HorizontalAlign.CENTER;
+		closeBtnLabelComp.verticalAlign = Label.VerticalAlign.CENTER;
+
+		// Volume slider (simplified)
+		const sliderNode = new Node("VolumeSlider");
+		sliderNode.layer = Layers.Enum.UI_2D;
+		const sliderTransform = sliderNode.addComponent(UITransform);
+		sliderTransform.setContentSize(300, 30);
+		sliderTransform.setAnchorPoint(0.5, 0.5);
+		sliderNode.setPosition(0, -20, 5);
+
+		const slider = sliderNode.addComponent(Slider);
+		slider.progress = MainMenu.globalAudioSource ? MainMenu.globalAudioSource.volume : 0.7;
+		// Draw visual track and knob so slider is visible
+		const track = new Node("Track");
+		track.layer = Layers.Enum.UI_2D;
+		const trackUi = track.addComponent(UITransform);
+		trackUi.setContentSize(300, 6);
+		const trackG = track.addComponent(Graphics);
+		trackG.fillColor = new Color(200, 200, 200, 255);
+		trackG.roundRect(-150, -3, 300, 6, 3);
+		trackG.fill();
+		sliderNode.addChild(track);
+
+		const knob = new Node("Knob");
+		knob.layer = Layers.Enum.UI_2D;
+		const knobUi = knob.addComponent(UITransform);
+		knobUi.setContentSize(24, 24);
+		// Use Sprite on the handle node (required by Slider)
+		const knobSprite = knob.addComponent(Sprite);
+		// Draw visual using a child node with Graphics to avoid Sprite/Graphics conflict
+		const knobVisual = new Node("KnobVisual");
+		knobVisual.layer = Layers.Enum.UI_2D;
+		const knobVisualUi = knobVisual.addComponent(UITransform);
+		knobVisualUi.setContentSize(24, 24);
+		const knobG = knobVisual.addComponent(Graphics);
+		knobG.fillColor = new Color(60, 60, 60, 255);
+		knobG.circle(0, 0, 12);
+		knobG.fill();
+		knob.addChild(knobVisual);
+		knob.setPosition(-150 + slider.progress * 300, 0, 0);
+		sliderNode.addChild(knob);
+
+		// Assign knob Sprite as the Slider's handle for native dragging support
+		slider.handle = knobSprite;
+		slider.direction = Slider.Direction.Horizontal;
+
+		const updateKnob = (p: number) => {
+			const clamped = Math.max(0, Math.min(1, p));
+			knob.setPosition(-150 + clamped * 300, 0, 0);
+		};
+
+		// Helper to set progress from a touch event
+		const setProgressFromTouch = (e: EventTouch) => {
+			const ui = e.getUILocation();
+			const local = sliderTransform.convertToNodeSpaceAR(new Vec3(ui.x, ui.y, 0));
+			const p = (local.x + 150) / 300;
+			slider.progress = Math.max(0, Math.min(1, p));
+			MainMenu.setMusicVolume(slider.progress);
+			updateKnob(slider.progress);
+		};
+
+		// Slider event -> update audio and knob
+		slider.node.on(
+			"slide",
+			(sl: Slider) => {
+				MainMenu.setMusicVolume(sl.progress);
+				updateKnob(sl.progress);
+				log(`🔊 Volume set to: ${sl.progress}`);
+			},
+			this
+		);
+		// Drag on the slider track area
+		sliderNode.on(Node.EventType.TOUCH_START, setProgressFromTouch);
+		sliderNode.on(Node.EventType.TOUCH_MOVE, setProgressFromTouch);
+		// Drag the knob directly
+		knob.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
+			setProgressFromTouch(e);
+		});
+		knob.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
+			setProgressFromTouch(e);
+		});
+
+		// Assemble hierarchy
+		closeBtn.addChild(closeBtnLabel);
+		panel.addChild(title);
+		panel.addChild(volumeLabel);
+		panel.addChild(sliderNode);
+		panel.addChild(closeBtn);
+		modal.addChild(backdrop);
+		modal.addChild(panel);
+
+		// Keep refs for animations and interactions
+		this.modalPanel = panel;
+		this.modalBackdrop = backdrop;
+
+		return modal;
+	}
+
+	private hideSettingsModal() {
+		if (!this.settingsModal) return;
+		this.runCloseAnimation(() => {
+			if (this.settingsModal) this.settingsModal.active = false;
+			// Re-enable settings button after closing modal
+			this.setSettingsButtonInteractable(true);
+		});
+	}
+
+	private setSettingsButtonInteractable(enabled: boolean) {
+		const btnNode = this.node.getChildByName("BtnSettings");
+		if (!btnNode) return;
+		const btn = btnNode.getComponent(Button);
+		if (!btn) return;
+		if (this.settingsBtnCachedInteractable === null) {
+			this.settingsBtnCachedInteractable = btn.interactable;
+		}
+		btn.interactable = enabled;
+	}
+
+	private runOpenAnimation() {
+		if (!this.settingsModal) return;
+		const modalOpacity = this.settingsModal.getComponent(UIOpacity);
+		const panel = this.modalPanel;
+		const backdrop = this.modalBackdrop;
+		if (!modalOpacity || !panel || !backdrop) return;
+
+		// Reset initial states
+		modalOpacity.opacity = 0;
+		const panelOpacity = panel.getComponent(UIOpacity);
+		const backdropOpacity = backdrop.getComponent(UIOpacity);
+		if (panelOpacity) panelOpacity.opacity = 0;
+		if (backdropOpacity) backdropOpacity.opacity = 0;
+		panel.setScale(new Vec3(0.92, 0.92, 1));
+
+		// Parallel tweens: fade in backdrop and panel, scale panel up
+		tween(modalOpacity).to(0.15, { opacity: 255 }).start();
+		if (backdropOpacity) tween(backdropOpacity).to(0.15, { opacity: 200 }).start();
+		if (panelOpacity) tween(panelOpacity).to(0.2, { opacity: 255 }).start();
+		tween(panel)
+			.to(0.2, { scale: new Vec3(1, 1, 1) })
+			.start();
+	}
+
+	private runCloseAnimation(onFinished?: () => void) {
+		if (!this.settingsModal) return;
+		const modalOpacity = this.settingsModal.getComponent(UIOpacity);
+		const panel = this.modalPanel;
+		const backdrop = this.modalBackdrop;
+		if (!modalOpacity || !panel || !backdrop) {
+			onFinished && onFinished();
+			return;
+		}
+
+		const panelOpacity = panel.getComponent(UIOpacity);
+		const backdropOpacity = backdrop.getComponent(UIOpacity);
+
+		let finishedCount = 0;
+		const done = () => {
+			finishedCount++;
+			if (finishedCount >= 2) {
+				onFinished && onFinished();
+			}
+		};
+
+		// Fade out and scale down slightly
+		if (panelOpacity) tween(panelOpacity).to(0.15, { opacity: 0 }).call(done).start();
+		tween(panel)
+			.to(0.15, { scale: new Vec3(0.96, 0.96, 1) })
+			.start();
+		if (backdropOpacity) tween(backdropOpacity).to(0.15, { opacity: 0 }).call(done).start();
+		// Also fade the whole modal quickly
+		if (modalOpacity) tween(modalOpacity).to(0.15, { opacity: 0 }).start();
 	}
 
 	onTouchStart(event: EventTouch) {
