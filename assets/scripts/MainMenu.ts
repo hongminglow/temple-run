@@ -15,10 +15,8 @@ import {
 	instantiate,
 	UITransform,
 	Label,
-	Slider,
 	Button,
 	Canvas,
-	Sprite,
 	Color,
 	UIOpacity,
 	BlockInputEvents,
@@ -41,6 +39,10 @@ export class MainMenu extends Component {
 	private modalPanel: Node | null = null;
 	private modalBackdrop: Node | null = null;
 	private settingsBtnCachedInteractable: boolean | null = null;
+	private volumeSliderKnob: Node | null = null;
+	private volumeLabelRef: Label | null = null;
+	private readonly volumeSliderWidth = 300;
+	private readonly volumeSliderKnobRadius = 12;
 
 	onLoad() {
 		// Initialize global persistent music immediately when app starts
@@ -141,6 +143,7 @@ export class MainMenu extends Component {
 	private showSettingsModal() {
 		if (this.settingsModal) {
 			this.settingsModal.active = true;
+			this.syncVolumeSliderFromAudio();
 			this.runOpenAnimation();
 			// Disable settings button while modal is open
 			this.setSettingsButtonInteractable(false);
@@ -154,6 +157,7 @@ export class MainMenu extends Component {
 		this.node.addChild(this.settingsModal);
 		// Ensure it's on top
 		this.settingsModal.setSiblingIndex(this.node.children.length - 1);
+		this.syncVolumeSliderFromAudio();
 		this.runOpenAnimation();
 		// Disable settings button while modal is open
 		this.setSettingsButtonInteractable(false);
@@ -220,8 +224,6 @@ export class MainMenu extends Component {
 		panelTransform.setContentSize(400, 300);
 		panelTransform.setAnchorPoint(0.5, 0.5);
 		panel.setPosition(0, 0, 10);
-		// Prevent events inside the panel from bubbling up to Canvas (which has a Button)
-		panel.addComponent(BlockInputEvents);
 
 		// Use Graphics to draw a white panel background with slight rounding
 		const panelG = panel.addComponent(Graphics);
@@ -264,6 +266,8 @@ export class MainMenu extends Component {
 		volumeLabelComp.fontSize = 24;
 		volumeLabelComp.color = new Color(0, 0, 0, 255);
 		volumeLabelComp.horizontalAlign = Label.HorizontalAlign.CENTER;
+		this.volumeLabelRef = volumeLabelComp;
+		this.updateVolumeLabel(this.getCurrentVolume());
 
 		// Close button (simplified)
 		const closeBtn = new Node("CloseButton");
@@ -302,85 +306,57 @@ export class MainMenu extends Component {
 		closeBtnLabelComp.horizontalAlign = Label.HorizontalAlign.CENTER;
 		closeBtnLabelComp.verticalAlign = Label.VerticalAlign.CENTER;
 
-		// Volume slider (simplified)
+		// Volume slider (custom)
 		const sliderNode = new Node("VolumeSlider");
 		sliderNode.layer = Layers.Enum.UI_2D;
 		const sliderTransform = sliderNode.addComponent(UITransform);
-		sliderTransform.setContentSize(300, 30);
+		const sliderHitWidth = this.volumeSliderWidth + this.volumeSliderKnobRadius * 2;
+		sliderTransform.setContentSize(sliderHitWidth, 60);
 		sliderTransform.setAnchorPoint(0.5, 0.5);
 		sliderNode.setPosition(0, -20, 5);
 
-		const slider = sliderNode.addComponent(Slider);
-		slider.progress = MainMenu.globalAudioSource ? MainMenu.globalAudioSource.volume : 0.7;
 		// Draw visual track and knob so slider is visible
 		const track = new Node("Track");
 		track.layer = Layers.Enum.UI_2D;
 		const trackUi = track.addComponent(UITransform);
-		trackUi.setContentSize(300, 6);
+		trackUi.setContentSize(this.volumeSliderWidth, 6);
 		const trackG = track.addComponent(Graphics);
 		trackG.fillColor = new Color(200, 200, 200, 255);
-		trackG.roundRect(-150, -3, 300, 6, 3);
+		trackG.roundRect(-this.volumeSliderWidth / 2, -3, this.volumeSliderWidth, 6, 3);
 		trackG.fill();
 		sliderNode.addChild(track);
 
 		const knob = new Node("Knob");
 		knob.layer = Layers.Enum.UI_2D;
 		const knobUi = knob.addComponent(UITransform);
-		knobUi.setContentSize(24, 24);
-		// Use Sprite on the handle node (required by Slider)
-		const knobSprite = knob.addComponent(Sprite);
-		// Draw visual using a child node with Graphics to avoid Sprite/Graphics conflict
+		const knobDiameter = this.volumeSliderKnobRadius * 2;
+		knobUi.setContentSize(knobDiameter, knobDiameter);
 		const knobVisual = new Node("KnobVisual");
 		knobVisual.layer = Layers.Enum.UI_2D;
 		const knobVisualUi = knobVisual.addComponent(UITransform);
-		knobVisualUi.setContentSize(24, 24);
+		knobVisualUi.setContentSize(knobDiameter, knobDiameter);
 		const knobG = knobVisual.addComponent(Graphics);
 		knobG.fillColor = new Color(60, 60, 60, 255);
-		knobG.circle(0, 0, 12);
+		knobG.circle(0, 0, this.volumeSliderKnobRadius);
 		knobG.fill();
 		knob.addChild(knobVisual);
-		knob.setPosition(-150 + slider.progress * 300, 0, 0);
 		sliderNode.addChild(knob);
+		this.volumeSliderKnob = knob;
 
-		// Assign knob Sprite as the Slider's handle for native dragging support
-		slider.handle = knobSprite;
-		slider.direction = Slider.Direction.Horizontal;
+		const initialVolume = this.getCurrentVolume();
+		this.updateVolumeSliderVisual(initialVolume);
 
-		const updateKnob = (p: number) => {
-			const clamped = Math.max(0, Math.min(1, p));
-			knob.setPosition(-150 + clamped * 300, 0, 0);
-		};
-
-		// Helper to set progress from a touch event
 		const setProgressFromTouch = (e: EventTouch) => {
 			const ui = e.getUILocation();
 			const local = sliderTransform.convertToNodeSpaceAR(new Vec3(ui.x, ui.y, 0));
-			const p = (local.x + 150) / 300;
-			slider.progress = Math.max(0, Math.min(1, p));
-			MainMenu.setMusicVolume(slider.progress);
-			updateKnob(slider.progress);
+			const progress = this.progressFromLocalSliderX(local.x);
+			this.applyVolumeFromSlider(progress);
 		};
 
-		// Slider event -> update audio and knob
-		slider.node.on(
-			"slide",
-			(sl: Slider) => {
-				MainMenu.setMusicVolume(sl.progress);
-				updateKnob(sl.progress);
-				log(`🔊 Volume set to: ${sl.progress}`);
-			},
-			this
-		);
-		// Drag on the slider track area
-		sliderNode.on(Node.EventType.TOUCH_START, setProgressFromTouch);
-		sliderNode.on(Node.EventType.TOUCH_MOVE, setProgressFromTouch);
-		// Drag the knob directly
-		knob.on(Node.EventType.TOUCH_START, (e: EventTouch) => {
-			setProgressFromTouch(e);
-		});
-		knob.on(Node.EventType.TOUCH_MOVE, (e: EventTouch) => {
-			setProgressFromTouch(e);
-		});
+		sliderNode.on(Node.EventType.TOUCH_START, setProgressFromTouch, this);
+		sliderNode.on(Node.EventType.TOUCH_MOVE, setProgressFromTouch, this);
+		knob.on(Node.EventType.TOUCH_START, setProgressFromTouch, this);
+		knob.on(Node.EventType.TOUCH_MOVE, setProgressFromTouch, this);
 
 		// Assemble hierarchy
 		closeBtn.addChild(closeBtnLabel);
@@ -471,6 +447,62 @@ export class MainMenu extends Component {
 		if (backdropOpacity) tween(backdropOpacity).to(0.15, { opacity: 0 }).call(done).start();
 		// Also fade the whole modal quickly
 		if (modalOpacity) tween(modalOpacity).to(0.15, { opacity: 0 }).start();
+	}
+
+	private getCurrentVolume(): number {
+		if (MainMenu.globalAudioSource) {
+			return MainMenu.globalAudioSource.volume;
+		}
+		const saved = localStorage.getItem("gameVolume");
+		return saved ? parseFloat(saved) : 0.7;
+	}
+
+	private clamp01(value: number) {
+		return Math.max(0, Math.min(1, value));
+	}
+
+	private getSliderKnobMinX() {
+		return -this.volumeSliderWidth / 2 + this.volumeSliderKnobRadius;
+	}
+
+	private getSliderKnobMaxX() {
+		return this.volumeSliderWidth / 2 - this.volumeSliderKnobRadius;
+	}
+
+	private progressFromLocalSliderX(localX: number) {
+		const minX = this.getSliderKnobMinX();
+		const maxX = this.getSliderKnobMaxX();
+		const clampedX = Math.max(minX, Math.min(maxX, localX));
+		return (clampedX - minX) / (maxX - minX);
+	}
+
+	private updateVolumeSliderVisual(volume: number) {
+		if (!this.volumeSliderKnob) return;
+		const clamped = this.clamp01(volume);
+		const minX = this.getSliderKnobMinX();
+		const maxX = this.getSliderKnobMaxX();
+		const posX = minX + clamped * (maxX - minX);
+		this.volumeSliderKnob.setPosition(posX, 0, 0);
+	}
+
+	private updateVolumeLabel(volume: number) {
+		if (!this.volumeLabelRef) return;
+		const percent = Math.round(this.clamp01(volume) * 100);
+		this.volumeLabelRef.string = `Music Volume (${percent}%)`;
+	}
+
+	private applyVolumeFromSlider(value: number) {
+		const clamped = this.clamp01(value);
+		MainMenu.setMusicVolume(clamped);
+		this.updateVolumeSliderVisual(clamped);
+		this.updateVolumeLabel(clamped);
+		log(`🔊 Volume set to: ${clamped.toFixed(2)}`);
+	}
+
+	private syncVolumeSliderFromAudio() {
+		const volume = this.getCurrentVolume();
+		this.updateVolumeSliderVisual(volume);
+		this.updateVolumeLabel(volume);
 	}
 
 	onTouchStart(event: EventTouch) {
